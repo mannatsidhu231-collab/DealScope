@@ -1,23 +1,23 @@
-import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { z } from 'zod';
 
-let openaiClient: OpenAI | null = null;
+let geminiClient: GoogleGenerativeAI | null = null;
 
 export const isAIConfigured = (): boolean => {
-  return !!process.env.OPENAI_API_KEY;
+  return !!process.env.GEMINI_API_KEY;
 };
 
-const getOpenAIClient = (): OpenAI => {
-  if (!openaiClient) {
-    if (!process.env.OPENAI_API_KEY) {
+const getGeminiClient = (): GoogleGenerativeAI => {
+  if (!geminiClient) {
+    if (!process.env.GEMINI_API_KEY) {
       throw new Error('AI_NOT_CONFIGURED');
     }
-    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    geminiClient = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
   }
-  return openaiClient;
+  return geminiClient;
 };
 
-const model = () => process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const modelName = () => process.env.GEMINI_MODEL || 'gemini-1.5-flash';
 
 // Schema for financial commentary
 const financialCommentarySchema = z.object({
@@ -55,20 +55,19 @@ async function callAI<T>(
   schema: z.ZodSchema<T>,
   maxTokens = 2000
 ): Promise<T> {
-  const client = getOpenAIClient();
-
-  const response = await client.chat.completions.create({
-    model: model(),
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    response_format: { type: 'json_object' },
-    max_tokens: maxTokens,
-    temperature: 0.3,
+  const client = getGeminiClient();
+  const model = client.getGenerativeModel({
+    model: modelName(),
+    generationConfig: {
+      responseMimeType: 'application/json',
+      maxOutputTokens: maxTokens,
+      temperature: 0.3,
+    },
+    systemInstruction: systemPrompt,
   });
 
-  const content = response.choices[0]?.message?.content;
+  const result = await model.generateContent(userPrompt);
+  const content = result.response.text();
   if (!content) throw new Error('Empty AI response');
 
   const parsed = JSON.parse(content);
@@ -156,9 +155,14 @@ export const chatWithDealContext = async (
   messages: Array<{ role: 'user' | 'assistant'; content: string }>,
   dealContext: string
 ): Promise<{ reply: string; sources: string[] }> => {
-  const client = getOpenAIClient();
-
-  const systemPrompt = `You are DealScope AI, an M&A and financial analysis assistant.
+  const client = getGeminiClient();
+  const model = client.getGenerativeModel({
+    model: modelName(),
+    generationConfig: {
+      maxOutputTokens: 1500,
+      temperature: 0.4,
+    },
+    systemInstruction: `You are DealScope AI, an M&A and financial analysis assistant.
 You have access to the following deal context:
 
 ${dealContext}
@@ -170,18 +174,17 @@ Guidelines:
 - Do not fabricate financial figures, market data, or company information.
 - Do not reveal information about other users' deals.
 - Ask clarifying questions when queries are ambiguous.
-- Cite specific data points when making claims.`;
-
-  const response = await client.chat.completions.create({
-    model: model(),
-    messages: [
-      { role: 'system', content: systemPrompt },
-      ...messages.map(m => ({ role: m.role, content: m.content })),
-    ],
-    max_tokens: 1500,
-    temperature: 0.4,
+- Cite specific data points when making claims.`,
   });
 
-  const reply = response.choices[0]?.message?.content ?? 'I was unable to generate a response.';
+  const history = messages.slice(0, -1).map(m => ({
+    role: m.role === 'assistant' ? 'model' as const : 'user' as const,
+    parts: [{ text: m.content }],
+  }));
+
+  const lastMessage = messages[messages.length - 1];
+  const chat = model.startChat({ history });
+  const result = await chat.sendMessage(lastMessage?.content ?? '');
+  const reply = result.response.text() ?? 'I was unable to generate a response.';
   return { reply, sources: [] };
 };
