@@ -229,7 +229,7 @@ const DealDetailPage: React.FC = () => {
 
   const handleDeleteScenario = async (id: string) => {
     try {
-      await api.delete(`/deals/${dealId}/scenarios/${id}`);
+      await api.delete(`/deals/scenarios/${id}`);
       await loadScenarios();
     } catch { toast('Failed to delete scenario', 'error'); }
   };

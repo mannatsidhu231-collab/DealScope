@@ -79,7 +79,7 @@ const RisksPage: React.FC = () => {
     try {
       const payload = { ...form, financialImpact: form.financialImpact ? Number(form.financialImpact) : undefined };
       if (editRisk) {
-        await api.patch(`/deals/${selectedDeal}/risks/${editRisk._id}`, payload);
+        await api.patch(`/deals/risks/${editRisk._id}`, payload);
         toast('Risk updated', 'success');
       } else {
         await api.post(`/deals/${selectedDeal}/risks`, payload);
@@ -93,7 +93,7 @@ const RisksPage: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     try {
-      await api.delete(`/deals/${selectedDeal}/risks/${id}`);
+      await api.delete(`/deals/risks/${id}`);
       setRisks(prev => prev.filter(r => r._id !== id));
       toast('Risk deleted', 'success');
     } catch { toast('Failed to delete', 'error'); }

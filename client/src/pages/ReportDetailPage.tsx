@@ -26,7 +26,12 @@ const renderContent = (content: string) => {
         {rendered}
       </div>
     );
-    if (line.startsWith('- ')) return <li key={i} style={{ fontSize: 13.5, marginBottom: 4 }}>{rendered.slice(2)}</li>;
+    if (line.startsWith('- ')) {
+      const bulletContent = line.slice(2);
+      const bulletParts = bulletContent.split(boldRegex);
+      const bulletRendered = bulletParts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part);
+      return <li key={i} style={{ fontSize: 13.5, marginBottom: 4 }}>{bulletRendered}</li>;
+    }
     if (line === '') return <br key={i} />;
     return <p key={i} style={{ fontSize: 13.5, lineHeight: 1.65, marginBottom: 6 }}>{rendered}</p>;
   });

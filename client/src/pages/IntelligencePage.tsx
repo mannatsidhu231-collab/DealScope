@@ -76,7 +76,7 @@ const IntelligencePage: React.FC = () => {
         notes: form.notes,
       };
       if (editComp) {
-        await api.patch(`/deals/${selectedDeal}/competitors/${editComp._id}`, payload);
+        await api.patch(`/deals/competitors/${editComp._id}`, payload);
         toast('Updated', 'success');
       } else {
         await api.post(`/deals/${selectedDeal}/competitors`, payload);
@@ -90,7 +90,7 @@ const IntelligencePage: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     try {
-      await api.delete(`/deals/${selectedDeal}/competitors/${id}`);
+      await api.delete(`/deals/competitors/${id}`);
       setCompetitors(prev => prev.filter(c => c._id !== id));
       toast('Deleted', 'success');
     } catch { toast('Failed to delete', 'error'); }
